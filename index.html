@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7a4fd6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>حاسبة وقت ليفل الحيوان</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--tx:#1f1d1a;--mut:#6b665e;--ac:#7a4fd6;--bd:#ddd8cc}
+@media (prefers-color-scheme:dark){:root{--bg:#17161a;--card:#222127;--tx:#eeeae2;--mut:#9d978c;--ac:#a98bff;--bd:#3a3841;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));max-width:520px;margin-inline:auto}
+h1{font-size:20px;margin:6px 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,textarea{width:100%;font-size:18px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-family:inherit}
+textarea{font-size:13px;direction:ltr;min-height:90px}
+.row{display:flex;gap:10px}.row>div{flex:1}
+button,.btn{display:block;width:100%;margin-top:12px;padding:13px;font-size:17px;border:0;border-radius:12px;background:var(--ac);color:#fff;font-weight:600;text-align:center;cursor:pointer}
+button.sec,.btn.sec{background:transparent;color:var(--ac);border:1px solid var(--ac);font-size:15px;padding:10px}
+button.stop{background:#c2410c}
+.res{font-size:28px;font-weight:700;margin:6px 0;direction:ltr;text-align:center}
+.rng{text-align:center;font-size:14px;color:var(--mut);direction:ltr}
+.note{font-size:13px;color:var(--mut);line-height:1.6}
+.warn{color:#c2410c}.ok{color:#15803d}
+.fin{margin-top:12px;padding:10px;border:1px dashed var(--bd);border-radius:10px;text-align:center}
+.fin b{display:block;font-size:20px;margin:4px 0;direction:ltr}
+.cd{font-size:26px;font-weight:700;direction:ltr;color:var(--ac)}
+.scroll{max-height:260px;overflow:auto;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:5px 4px;border-bottom:1px solid var(--bd);text-align:center}
+th{color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--card)}
+details{margin-top:12px}summary{font-size:14px;color:var(--mut)}
+#prev{max-width:100%;border-radius:10px;margin-top:10px;display:none}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<h1>⏱️ حاسبة وقت ليفل الحيوان</h1>
+
+<div class="card">
+  <label class="btn" for="file">📷 اختيار صورة (لقطة شاشة للحيوان)</label>
+  <input id="file" type="file" accept="image/*">
+  <p class="note" id="scanmsg">أو شارك لقطة الشاشة إلى هذا التطبيق مباشرة من المعرض (مشاركة ← Mount Calc). يقرأ التطبيق أول بطاقة في الصورة فقط.</p>
+  <img id="prev" alt="">
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><label>الليفل الحالي (Mount level)</label><input id="lv" type="number" inputmode="numeric" min="1" max="199"></div>
+    <div><label>الليفل المطلوب</label><input id="tg" type="number" inputmode="numeric" min="2" max="200" value="100"></div>
+  </div>
+  <div class="row">
+    <div><label>الخبرة الحالية (اتركها فارغة لافتراض المنتصف)</label><input id="xp" type="number" inputmode="numeric"></div>
+    <div><label>خبرة الليفل التالي (اختياري)</label><input id="den" type="number" inputmode="numeric"></div>
+  </div>
+  <button onclick="calc()">احسب</button>
+  <details>
+    <summary>إعدادات متقدمة</summary>
+    <div class="row">
+      <div><label>XP لكل دورة</label><input id="gain" type="number" value="10"></div>
+      <div><label>ثواني لكل دورة</label><input id="sec" type="number" value="10"></div>
+    </div>
+    <label>النقاط التي تعلّمها التطبيق من صورك</label>
+    <textarea id="learned" readonly></textarea>
+    <button class="sec" onclick="resetLearned()">مسح النقاط المتعلَّمة</button>
+  </details>
+</div>
+
+<div class="card" id="out" hidden>
+  <div class="note">الوقت المتوقع</div>
+  <div class="res" id="time"></div>
+  <div class="rng" id="rng"></div>
+  <p class="note" id="msg"></p>
+
+  <div class="fin">
+    <div class="note">ينتهي بحسب ساعة جهازك</div>
+    <b id="fin"></b>
+    <div class="rng" id="finr"></div>
+    <div class="note" style="margin-top:8px">المتبقي (عدّاد مباشر)</div>
+    <div class="cd" id="cd">--</div>
+    <button id="startbtn" onclick="startTimer()">▶ ابدأ العدّاد</button>
+    <button class="sec" id="cancelbtn" onclick="cancelTimer()" hidden>إلغاء العدّاد</button>
+  </div>
+
+  <div class="fin">
+    <div class="note">🔔 تنبيه عند انتهاء العدّاد</div>
+    <div class="row">
+      <div><label>عدد المرات (0 = بلا تنبيه)</label><input id="rep" type="number" inputmode="numeric" min="0" value="3"></div>
+      <div><label>الانتظار بين كل مرة (ثانية)</label><input id="gap" type="number" inputmode="numeric" min="1" value="30"></div>
+    </div>
+    <button class="sec" onclick="beep()">🔊 تجربة الصوت</button>
+    <button class="stop" id="stopbtn" onclick="stopAlarm()" hidden>⏹ إيقاف التنبيه</button>
+    <p class="note">للتنبيه: أبقِ التطبيق مفتوحًا والشاشة تعمل (ضع الهاتف على الشاحن عند الانتظار الطويل).</p>
+  </div>
+
+  <div class="scroll"><table id="det"></table></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ========== جدول الخبرة ========== */
+// T(L) = الخبرة المطلوبة للوصول من ليفل L إلى L+1 (قيمة تراكمية كما تظهر في اللعبة)
+const DEFAULT_PTS=[[1,19],[44,26887],[46,29753],[49,34365],[51,37652],[52,39360],[100,176716]];
+let learned=store.get('learned',[]);
+const model=L=>4.546*Math.pow(L,2.295)+14.45;
+function pts(){const m=new Map(DEFAULT_PTS);learned.forEach(([l,t])=>m.set(l,t));return [...m].sort((a,b)=>a[0]-b[0]);}
+function T(L,P){
+  if(L<=0) return 0;
+  const ex=P.find(p=>p[0]===L); if(ex) return ex[1];
+  let lo=null,hi=null;
+  for(const p of P){ if(p[0]<L) lo=p; else if(p[0]>L&&!hi) hi=p; }
+  if(lo&&hi) return lo[1]*Math.pow(L/lo[0],Math.log(hi[1]/lo[1])/Math.log(hi[0]/lo[0]));
+  if(lo){ const prev=P[P.indexOf(lo)-1];
+    const e=(prev&&prev[0]<lo[0])?Math.log(lo[1]/prev[1])/Math.log(lo[0]/prev[0]):2.295;
+    return lo[1]*Math.pow(L/lo[0],e); }
+  return model(L);
+}
+function learn(l,t){
+  if(!(l>=1&&l<=200&&t>0)) return false;
+  if(Math.abs(t/model(l)-1)>0.05) return false;           // فحص منطقي ±5%
+  if(DEFAULT_PTS.some(p=>p[0]===l)) return false;
+  learned=learned.filter(p=>p[0]!==l); learned.push([l,t]); store.set('learned',learned); showLearned(); return true;
+}
+function showLearned(){ $('learned').value=learned.length?learned.sort((a,b)=>a[0]-b[0]).map(p=>p[0]+':'+p[1]).join('\n'):'(لا شيء بعد)'; }
+function resetLearned(){ learned=[]; store.set('learned',[]); showLearned(); }
+
+/* ========== أدوات ========== */
+function fmt(s){s=Math.max(0,Math.round(s));const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?d+'d ':'')+(d||h?h+'h ':'')+m+'m';}
+const p2=n=>String(n).padStart(2,'0');
+function fd(ts){const d=new Date(ts);return p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+'  '+p2(d.getHours())+':'+p2(d.getMinutes());}
+
+/* ========== قراءة الصورة (OCR) ========== */
+const LEVEL_RE=/(?:mount\s*level|niveau\s*de\s*(?:la\s*)?monture)\s*(?:level|niveau)?\s*[:.]?\s*(\d{1,3})/i;
+const XP_RE=/(?:exp[eé]rience|experlence)\s*:?\s*(\d[\d\s.,\u00a0\u202f]*)\s*\/\s*(\d[\d\s.,\u00a0\u202f]*)/i;
+const digits=s=>parseInt(String(s).replace(/\D/g,''),10);
+function getLines(d){
+  if(d.lines&&d.lines.length) return d.lines;
+  const out=[]; (d.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>out.push(l)))); return out;
+}
+function parseCards(lines){
+  const lv=[],xp=[];
+  for(const l of lines){
+    const t=(l.text||'').replace(/\s+/g,' ').trim(), b=l.bbox; if(!b) continue;
+    let m=t.match(LEVEL_RE); if(m) lv.push({v:+m[1],b});
+    m=t.match(XP_RE); if(m) xp.push({cur:digits(m[1]),den:digits(m[2]),b});
+  }
+  if(!lv.length) return null;
+  lv.sort((a,b)=>a.b.x0-b.b.x0||a.b.y0-b.b.y0);   // أول بطاقة = الأقصى يسارًا
+  const first=lv[0];
+  let best=null,bs=1e9;
+  for(const x of xp){
+    const dy=x.b.y0-first.b.y0; if(dy<-first.b.y1+first.b.y0) continue;
+    const s=Math.abs(x.b.x0-first.b.x0)*2+Math.abs(dy);
+    if(s<bs){bs=s;best=x;}
+  }
+  return {level:first.v,cur:best?best.cur:null,den:best?best.den:null};
+}
+async function prepare(file){
+  const bmp=await createImageBitmap(file);
+  const sc=bmp.width<1500?Math.min(3,1500/bmp.width):1;
+  const c=document.createElement('canvas'); c.width=Math.round(bmp.width*sc); c.height=Math.round(bmp.height*sc);
+  const g=c.getContext('2d'); g.drawImage(bmp,0,0,c.width,c.height); return c;
+}
+function invert(c){const o=document.createElement('canvas');o.width=c.width;o.height=c.height;const g=o.getContext('2d');g.filter='invert(1) grayscale(1) contrast(1.4)';g.drawImage(c,0,0);return o;}
+async function scan(file){
+  const msg=$('scanmsg'); msg.className='note'; msg.textContent='⏳ جارٍ قراءة الصورة... (أول مرة قد تستغرق وقتًا لتحميل نموذج القراءة)';
+  $('prev').src=URL.createObjectURL(file); $('prev').style.display='block';
+  try{
+    if(typeof Tesseract==='undefined') throw new Error('offline');
+    const canvas=await prepare(file);
+    const worker=await Tesseract.createWorker('eng+fra');
+    let res=await worker.recognize(canvas), r=parseCards(getLines(res.data));
+    if(!r||r.cur==null){ res=await worker.recognize(invert(canvas)); const r2=parseCards(getLines(res.data)); if(r2&&(!r||r2.cur!=null)) r=r2; }
+    await worker.terminate();
+    if(!r){ msg.className='note warn'; msg.textContent='⚠️ لم أجد سطر «Mount level» في الصورة. اكتب الليفل والخبرة يدويًا.'; return; }
+    $('lv').value=r.level;
+    if(r.cur!=null&&r.den!=null&&r.cur<=r.den){ $('xp').value=r.cur; $('den').value=r.den;
+      const l=learn(r.level,r.den);
+      msg.className='note ok'; msg.textContent='✅ قرأت: ليفل '+r.level+'، خبرة '+r.cur.toLocaleString()+' / '+r.den.toLocaleString()+(l?' (أُضيفت نقطة جديدة للجدول)':'')+'. راجع الأرقام ثم اضغط «احسب».';
+    }else{
+      msg.className='note warn'; msg.textContent='⚠️ قرأت الليفل ('+r.level+') لكن لم أستطع قراءة الخبرة بوضوح. اكتبها يدويًا أو اتركها فارغة.';
+    }
+  }catch(e){
+    msg.className='note warn'; msg.textContent='⚠️ تعذّرت قراءة الصورة (تحتاج إنترنت في أول استخدام). اكتب الأرقام يدويًا.';
+  }
+}
+$('file').addEventListener('change',e=>{ if(e.target.files[0]) scan(e.target.files[0]); });
+
+/* ========== الحساب ========== */
+function calc(){
+  const lv=Math.round(+$('lv').value),tg=Math.round(+$('tg').value);
+  const rate=(+$('gain').value)/(+$('sec').value),P=pts(),out=$('out');
+  out.hidden=false; store.set('tg',tg);
+  if(!(lv>=1)||!(tg>lv)||tg>200||!(rate>0)){
+    $('time').textContent='—';$('rng').textContent='';$('det').innerHTML='';$('fin').textContent='';$('finr').textContent='';
+    $('msg').innerHTML='<span class="warn">تحقق من المدخلات: الليفل المطلوب أعلى من الحالي ولا يتجاوز 200.</span>';calcSecs=0;return;}
+  let xp=$('xp').value===''?null:+$('xp').value, den=$('den').value===''?null:+$('den').value;
+  if(den&&xp!=null&&xp<=den) learn(lv,den);
+  const c=L=>T(L,pts())-T(L-1,pts());
+  const base=T(tg-1,P)-T(lv,P);
+  let secs,minS,maxS,note;
+  if(xp!=null){
+    const rem=T(tg-1,P)-xp;
+    if(rem<=0){ $('time').textContent='0m';$('msg').textContent='الحيوان وصل لهذا الليفل أو تجاوزه.';calcSecs=0;return;}
+    secs=rem/rate; minS=maxS=secs; note='محسوب من خبرتك الحالية الفعلية.';
+    const start=T(lv-1,P),end=T(lv,P);
+    if(xp<start*0.97||xp>end*1.03) note='⚠️ الخبرة المدخلة لا تنسجم مع الليفل '+lv+' (المتوقع بين '+Math.round(start).toLocaleString()+' و '+Math.round(end).toLocaleString()+'). تأكد من الأرقام. ';
+  }else{
+    secs=(base+c(lv)/2)/rate; minS=base/rate; maxS=(base+c(lv))/rate;
+    note='لم تُدخل الخبرة، فافتُرض أنك في منتصف الليفل الحالي (الفرق ≤ '+fmt(c(lv)/2/rate)+').';
+  }
+  if(tg>100) note+=' الأرقام بعد ليفل 100 تقديرية (±6%).';
+  calcSecs=secs;
+  $('time').textContent='≈ '+fmt(secs);
+  $('rng').textContent=(minS!==maxS)?('النطاق: '+fmt(minS)+' – '+fmt(maxS)):'';
+  const now=Date.now(); $('fin').textContent=fd(now+secs*1000);
+  $('finr').textContent=(minS!==maxS)?(fd(now+minS*1000)+'  →  '+fd(now+maxS*1000)):'';
+  $('msg').textContent=note;
+  let rows='<tr><th>الليفل</th><th>XP للتالي</th><th>الوقت</th></tr>';
+  for(let L=lv;L<tg;L++) rows+=`<tr><td>${L}→${L+1}</td><td>${Math.round(c(L)).toLocaleString()}</td><td dir="ltr">${fmt(c(L)/rate)}</td></tr>`;
+  $('det').innerHTML=rows;
+}
+let calcSecs=0;
+
+/* ========== العدّاد والتنبيه ========== */
+let END=store.get('end',0),fired=false,AC=null,alarmTimers=[];
+function ctx(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){}return AC;}
+function beep(){
+  const c=ctx(); if(c){const t=c.currentTime;for(let i=0;i<3;i++){const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=880;o.connect(g);g.connect(c.destination);const s=t+i*0.35;g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(0.6,s+0.02);g.gain.exponentialRampToValueAtTime(0.0001,s+0.3);o.start(s);o.stop(s+0.32);}}
+  if(navigator.vibrate) navigator.vibrate([300,150,300]);
+}
+function notify(){
+  try{ if('Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker)
+    navigator.serviceWorker.ready.then(r=>r.showNotification('انتهى العدّاد ⏱️',{body:'وصل الحيوان لليفل المطلوب',tag:'mount-alarm',renotify:true,vibrate:[300,150,300],requireInteraction:true,icon:'icons/icon-192.png'})); }catch(e){}
+}
+function stopAlarm(){alarmTimers.forEach(clearTimeout);alarmTimers=[];$('stopbtn').hidden=true;}
+function startAlarm(){
+  const n=Math.floor(+$('rep').value||0),gap=Math.max(1,+$('gap').value||30); store.set('rep',n); store.set('gap',gap);
+  if(n<1) return; stopAlarm(); $('stopbtn').hidden=false;
+  for(let i=0;i<n;i++) alarmTimers.push(setTimeout(()=>{beep();notify();if(i===n-1)setTimeout(()=>{$('stopbtn').hidden=true;},2500);},i*gap*1000));
+}
+async function wake(){try{if(navigator.wakeLock) await navigator.wakeLock.request('screen');}catch(e){}}
+function startTimer(){
+  if(!calcSecs){ calc(); if(!calcSecs) return; }
+  ctx(); wake(); try{ if('Notification' in window&&Notification.permission==='default') Notification.requestPermission(); }catch(e){}
+  END=Date.now()+calcSecs*1000; fired=false; store.set('end',END); store.set('rep',+$('rep').value); store.set('gap',+$('gap').value);
+  $('startbtn').hidden=true; $('cancelbtn').hidden=false; tick();
+}
+function cancelTimer(){ END=0; store.set('end',0); fired=false; stopAlarm(); $('cd').textContent='--'; $('startbtn').hidden=false; $('cancelbtn').hidden=true; }
+function tick(){
+  if(!END) return;
+  $('out').hidden=false; $('startbtn').hidden=true; $('cancelbtn').hidden=false;
+  const s=Math.round((END-Date.now())/1000);
+  if(s<=0){ $('cd').textContent='✅ 00:00:00'; if(!fired){fired=true;store.set('end',0);startAlarm();} return; }
+  const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),r=s%60;
+  $('cd').textContent=(d?d+'d ':'')+p2(h)+':'+p2(m)+':'+p2(r);
+  $('fin').textContent=fd(END);
+}
+setInterval(tick,1000);
+document.addEventListener('pointerdown',()=>ctx(),{once:true});
+
+/* ========== تشغيل أولي ========== */
+$('tg').value=store.get('tg',100); $('rep').value=store.get('rep',3); $('gap').value=store.get('gap',30);
+showLearned();
+if(END) tick();
+
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+// صورة مُشارَكة من المعرض
+if(location.search.includes('shared=1')){
+  (async()=>{ try{ const c=await caches.open('shared'); const r=await c.match('shared-image');
+    if(r){ const b=await r.blob(); await c.delete('shared-image'); history.replaceState({},'',location.pathname); scan(new File([b],'shared.png',{type:b.type})); } }catch(e){} })();
+}
+</script>
+</body>
+</html>
